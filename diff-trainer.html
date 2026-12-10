@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23004080'/%3E%3Cline x1='16' y1='48' x2='44' y2='20' stroke='%23fde047' stroke-width='7' stroke-linecap='round'/%3E%3Cellipse cx='46' cy='18' rx='8' ry='6' transform='rotate(-45 46 18)' fill='%23ec4899'/%3E%3C/svg%3E">
+
+  <title>Тренажёр: Формальное дифференцирование</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; margin: 16px; background: #f4f7f6; color: #333; text-align: center; }
+    .container { max-width: 800px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h2 { color: #004080; margin: 0 0 12px; }
+
+    /* Вкладки 4 уровней */
+    .levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .lvl-btn { padding: 10px 6px; border: 2px solid #cbd5e1; background: #f8fafc; border-radius: 8px; font-weight: bold; cursor: pointer; color: #334155; }
+    .lvl-btn.active { background: #004080; color: #fff; border-color: #004080; }
+
+    /* Карточка задания */
+    .task { font-size: 1.2em; margin-bottom: 16px; padding: 14px; background: #e6f2ff; border-radius: 8px; text-align: left; }
+    .task-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .task-label { font-size: 0.8em; color: #004080; font-weight: bold; }
+    .btn-new { background: #004080; color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 0.85em; font-weight: bold; cursor: pointer; }
+
+    /* Поле ввода + радужная подсветка скобок */
+    .editor-wrap { position: relative; width: 100%; min-height: 58px; border: 2px dashed #004080; border-radius: 10px; background: #fff; margin-bottom: 6px; text-align: left; }
+    .highlight-layer, .formula-input {
+      font-family: "Courier New", monospace; font-size: 20px; font-weight: 600; line-height: 1.45;
+      padding: 12px 46px 12px 12px; width: 100%; min-height: 54px; margin: 0; border: none;
+      letter-spacing: 0.5px; white-space: pre-wrap; word-break: break-all;
+    }
+    .highlight-layer { color: #1e293b; pointer-events: none; }
+    .formula-input { position: absolute; top: 0; left: 0; height: 100%; background: transparent; color: transparent; caret-color: #004080; resize: none; outline: none; overflow: hidden; }
+    .formula-input::selection { background: rgba(37, 99, 235, 0.25); }
+    .formula-input::placeholder { color: #94a3b8; font-weight: normal; }
+    .sys-kb-btn { position: absolute; right: 6px; top: 8px; z-index: 3; background: #f1f3f5; border: 1px solid #ced4da; border-radius: 6px; padding: 6px 8px; font-size: 16px; cursor: pointer; }
+
+    /* Цвета вложенных скобок */
+    .b-0 { color: #d97706; background: #fef3c7; border-radius: 3px; }
+    .b-1 { color: #059669; background: #d1fae5; border-radius: 3px; }
+    .b-2 { color: #2563eb; background: #dbeafe; border-radius: 3px; }
+    .b-3 { color: #9333ea; background: #f3e8ff; border-radius: 3px; }
+    .b-err { color: #fff; background: #1dad5e; border-radius: 3px; }
+    .editor-status { font-size: 0.85em; text-align: left; margin-bottom: 12px; min-height: 18px; color: #64748b; }
+
+
+        /* Клавиатура и кнопки действий */
+    .keyboard { display: grid; grid-template-columns: repeat(60, 1fr); gap: 6px; margin-bottom: 14px; }
+    button.key {
+      padding: 10px 2px; font-size: 1.05em; border: 1px solid #99b3cc; background: #eef5ff;
+      border-radius: 8px; cursor: pointer; font-weight: bold; color: #1e293b; user-select: none; min-height: 44px;
+    }
+    button.key:active { transform: scale(0.96); }
+    .action-btns { display: flex; gap: 10px; }
+    .btn-clear { padding: 14px 18px; background: #ef4444; color: #fff; border: none; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; }
+    .btn-check { flex: 1; padding: 14px; background: #007bff; color: #fff; border: none; border-radius: 8px; font-size: 1.1em; font-weight: bold; cursor: pointer; }
+
+
+        /* Красивая 2D-отрисовка задания (дроби, степени, корни, логарифмы) */
+    #taskFormula {
+      font-family: "Times New Roman", Georgia, serif;
+      font-size: 24px;
+      padding: 18px 4px 10px;
+      overflow-x: auto;
+      line-height: 1.6;
+    }
+    .m-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 4px; }
+    .m-frac-num { width: 100%; text-align: center; padding: 0 4px 3px; border-bottom: 2px solid #1e293b; }
+    .m-frac-den { padding: 3px 4px 0; }
+        .m-pow { display: inline-flex; align-items: baseline; vertical-align: baseline; }
+    .m-pow-exp { font-size: 0.72em; transform: translateY(-0.45em); margin-left: 1px; }
+    .m-log { display: inline-flex; align-items: center; vertical-align: middle; }
+    .m-log-base { font-size: 0.72em; position: relative; top: 0.42em; margin: 0 2px 0 1px; }
+
+    .result-box { display: none; margin-top: 14px; padding: 14px; border-radius: 8px; text-align: left; line-height: 1.5; }
+    .result-ok { background: #d1fae5; border: 1px solid #10b981; color: #065f46; }
+    .result-err { background: #fee2e2; border: 1px solid #ef4444; color: #991b1b; }
+    .btn-ans { margin-top: 8px; background: #fff; border: 1px solid #94a3b8; border-radius: 6px; padding: 6px 12px; font-weight: bold; cursor: pointer; color: #1e293b; }
+        .ans-view { display: none; margin-top: 10px; padding: 18px 10px 12px; background: #fff; border-radius: 6px; font-family: "Times New Roman", Georgia, serif; font-size: 22px; color: #0f172a; overflow-x: auto; line-height: 1.6; }
+
+    .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
+    .header-bar h2 { margin: 0; font-size: 1.35em; }
+    .score-badge { background: #ecfdf5; border: 1px solid #10b981; color: #065f46; padding: 6px 12px; border-radius: 20px; font-weight: bold; font-size: 0.92em; white-space: nowrap; }
+
+    .footer { margin-top: 22px; font-size: 0.85em; color: #94a3b8; line-height: 1.5; }
+
+    .m-root { display: inline-flex; align-items: stretch; vertical-align: middle; margin: 0 2px; white-space: nowrap; }
+        .m-root { display: inline-flex; align-items: stretch; vertical-align: middle; margin: 0 2px; white-space: nowrap; }
+    .m-pow-exp .m-root { vertical-align: baseline; transform: translateY(-0.12em); }
+
+    .m-root-deg { font-size: 0.65em; align-self: flex-start; margin-right: -3px; transform: translateY(0.05em); }
+    .m-root-svg { display: block; width: 14px; flex-shrink: 0; overflow: visible; }
+    .m-root-body { border-top: 1.6px solid currentColor; padding: 3px 4px 0 2px; display: inline-block; white-space: nowrap; }
+  </style>
+
+
+</head>
+<body>
+
+<div class="container">
+    <div class="header-bar">
+    <h2>Матан не нужен?</h2>
+    <div id="scoreBadge" class="score-badge">Решено (Ур. 1): 0</div>
+   
+  </div>
+  <div style="font-style: italic; color: #475569; font-size: 0.92em; margin: -6px 0 14px 2px; border-left: 3px solid #93c5fd; padding-left: 10px;">
+    «Общество, в котором нет тренажёра дифференцирования, лишено цели!» 🛸
+  </div>
+
+
+  <div class="levels">
+    <button class="lvl-btn active" onclick="selectLevel(1, this)">Уровень 1</button>
+    <button class="lvl-btn" onclick="selectLevel(2, this)">Уровень 2</button>
+    <button class="lvl-btn" onclick="selectLevel(3, this)">Уровень 3</button>
+    <button class="lvl-btn" onclick="selectLevel(4, this)">Уровень 4</button>
+  </div>
+
+  <div class="task" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+    <div id="taskFormula">f(x) = ...</div>
+    <button type="button" class="btn-new" onclick="newTask()">🔄 Другой пример</button>
+  </div>
+  <div id="level4-hint" style="display: none; margin: -8px 0 14px; padding: 8px 12px; background: #fef9c3; border-left: 4px solid #eab308; border-radius: 6px; font-size: 0.9em; color: #713f12;">
+  💡 <b>Совет:</b> для таких конструкций удобнее всего сначала прологарифмировать обе части (использовать логарифмическое дифференцирование).
+</div>
+
+
+
+  <div class="editor-wrap">
+    <div id="highlightLayer" class="highlight-layer"></div>
+    <textarea id="display" class="formula-input" rows="2"
+              inputmode="text"
+              placeholder="Введите производную..."
+              autocomplete="off" spellcheck="false"
+              oninput="updateHighlight()"></textarea>
+    <button type="button" class="sys-kb-btn" onclick="toggleSysKb()" title="Вкл/выкл системную клавиатуру">⌨️</button>
+  </div>
+  <div id="editorStatus" class="editor-status">Цветовая дифференциация скобок: скобки сбалансированы</div>
+
+    <div class="keyboard">
+    <!-- Ряд 1: Цифры 1-5 и Backspace -->
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('1')">1</button>
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('2')">2</button>
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('3')">3</button>
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('4')">4</button>
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('5')">5</button>
+    <button class="key" style="grid-column: span 10; background:#f8d7da; border-color:#f5c6cb;" onclick="backspace()">⌫</button>
+
+    <!-- Ряд 2: Цифры 6-0 и x -->
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('6')">6</button>
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('7')">7</button>
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('8')">8</button>
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('9')">9</button>
+    <button class="key" style="grid-column: span 10; background:#fafafa;" onclick="addToken('0')">0</button>
+    <button class="key" style="grid-column: span 10; background:#fff8e1;" onclick="addToken('x')">x</button>
+
+    <!-- Ряд 3: Арифметика, квадрат, степень и корень -->
+    <button class="key" style="grid-column: span 8; background:#f1f5f9;" onclick="addToken('+')">+</button>
+    <button class="key" style="grid-column: span 9; background:#f1f5f9; font-size:1.3em;" onclick="addToken('-')">−</button>
+    <button class="key" style="grid-column: span 8; background:#f1f5f9; font-size:1.4em;" onclick="addToken('*')">·</button>
+    <button class="key" style="grid-column: span 8; background:#f1f5f9;" onclick="addToken('/')">/</button>
+    <button class="key" style="grid-column: span 9; background:#e8f5e9;" onclick="addToken('^')">^</button>
+    <button class="key" style="grid-column: span 9; background:#e8f5e9;" onclick="addWrap('^')">^( )</button>
+    <button class="key" style="grid-column: span 9; background:#e8f5e9;" onclick="addWrap('√')">√( )</button>
+
+    <!-- Ряд 4: Экспонента, логарифмы, скобки и стрелки -->
+    <button class="key" style="grid-column: span 10; background:#e8f5e9;" onclick="addWrap('e^')">e^( )</button>
+    <button class="key" style="grid-column: span 10; background:#e8f5e9;" onclick="addWrap('ln')">ln( )</button>
+    <button class="key" style="grid-column: span 14; background:#e8f5e9;" onclick="addLogA()">log<sub>a</sub>( )</button>
+    <button class="key" style="grid-column: span 12; background:#fef3c7;" onclick="addWrap('')">( )</button>
+    <button class="key" style="grid-column: span 7; background:#ede7f6;" onclick="moveCursor(-1)">←</button>
+    <button class="key" style="grid-column: span 7; background:#ede7f6;" onclick="moveCursor(1)">→</button>
+
+    <!-- Ряд 5: Тригонометрия и гиперболические -->
+    <button class="key" style="grid-column: span 10; background:#e3f2fd;" onclick="addWrap('sin')">sin</button>
+    <button class="key" style="grid-column: span 10; background:#e3f2fd;" onclick="addWrap('cos')">cos</button>
+    <button class="key" style="grid-column: span 10; background:#e3f2fd;" onclick="addWrap('tg')">tg</button>
+    <button class="key" style="grid-column: span 10; background:#e3f2fd;" onclick="addWrap('ctg')">ctg</button>
+    <button class="key" style="grid-column: span 10; background:#dcfce7;" onclick="addWrap('sh')">sh</button>
+    <button class="key" style="grid-column: span 10; background:#dcfce7;" onclick="addWrap('ch')">ch</button>
+
+    <!-- Ряд 6: Обратная тригонометрия -->
+    <button class="key" style="grid-column: span 15; background:#ede7f6;" onclick="addWrap('arcsin')">arcsin</button>
+    <button class="key" style="grid-column: span 15; background:#ede7f6;" onclick="addWrap('arccos')">arccos</button>
+    <button class="key" style="grid-column: span 15; background:#ede7f6;" onclick="addWrap('arctg')">arctg</button>
+    <button class="key" style="grid-column: span 15; background:#ede7f6;" onclick="addWrap('arcctg')">arcctg</button>
+  </div>
+
+  <div class="action-btns">
+        <button class="btn-clear" onclick="clearInput()">Очистить</button>
+         <button class="btn-check" onclick="checkAnswer()">Проверить ответ</button>
+  </div>
+
+    <div id="resultBox" class="result-box"></div>
+
+    <div class="footer" style="text-align: center;">
+    © Автор-разработчик: Филатова М.А., 2026<br>
+    Добрая фея проекта — нейросеть Gemini (Google) ✨🧚‍♀️<br>
+    <span style="font-style: italic; color: #64748b;">«Да что вы вообще знаете о добрых феях!»</span>
+  </div>
+
+
+
+</div>
+
+<script>
+  const display = document.getElementById('display');
+  const highlightLayer = document.getElementById('highlightLayer');
+  const editorStatus = document.getElementById('editorStatus');
+  let currentLevel = 1;
+
+  let solvedCounts = JSON.parse(localStorage.getItem('deriv_solved') || '{"1":0,"2":0,"3":0,"4":0}');
+  let currentSolved = false;
+
+
+  const levelDescriptions = {
+    1: 'Уровень 1: Комбинация, произведение или частное табличных',
+    2: 'Уровень 2: Произведение «матрёшек» и композиции с произведением внутри',
+    3: 'Уровень 3: Степенно-показательные f^g, f^(1/g) и логарифмы log_g(f)',
+    4: 'Уровень 4: Суперпозиция конструкций 3-го уровня'
+  };
+
+  function selectLevel(lvl, btn) {
+    currentLevel = lvl;
+    updateScoreUI();
+    document.querySelectorAll('.lvl-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    //document.getElementById('levelDesc').innerText = levelDescriptions[lvl];
+    newTask();
+  }
+
+    // === ШАГ 4А: Аккуратное вычисление производной для показа решения ===
+  let currentDerivAST = null;
+
+  function simpMul(a, b) {
+    if ((a.t === 'num' && a.v === 0) || (b.t === 'num' && b.v === 0)) return N.num(0);
+    if (a.t === 'num' && a.v === 1) return b;
+    if (b.t === 'num' && b.v === 1) return a;
+    if (a.t === 'num' && b.t === 'num') return N.num(a.v * b.v);
+    if (b.t === 'num' && a.t !== 'num') return simpMul(b, a);
+    if (a.t === 'num' && b.t === 'mul' && b.a.t === 'num') return simpMul(N.num(a.v * b.a.v), b.b);
+    if (a.t === 'num' && b.t === 'div') return N.div(simpMul(a, b.a), b.b);
+    if (b.t === 'num' && a.t === 'div') return N.div(simpMul(b, a.a), a.b);
+    return N.mul(a, b);
+  }
+
+  function simpAdd(a, b) {
+    if (a.t === 'num' && a.v === 0) return b;
+    if (b.t === 'num' && b.v === 0) return a;
+    if (b.t === 'num' && b.v < 0) return N.sub(a, N.num(-b.v));
+    if (b.t === 'mul' && b.a.t === 'num' && b.a.v < 0) return N.sub(a, simpMul(N.num(-b.a.v), b.b));
+    return N.add(a, b);
+  }
+
+  function simpSub(a, b) {
+    if (b.t === 'num' && b.v === 0) return a;
+    if (a.t === 'num' && a.v === 0) return simpMul(N.num(-1), b);
+    return N.sub(a, b);
+  }
+
+  // Предварительное упрощение логарифмов по свойствам: ln(a^b) = b*ln(a), ln(e^u) = u, ln(√u) = 1/2*ln(u)
+  function expandLn(arg) {
+    if (arg.t === 'exp') return arg.a;
+    if (arg.t === 'pow') return simpMul(arg.b, expandLn(arg.a));
+    if (arg.t === 'root') return simpMul(N.div(N.num(1), N.num(arg.n)), expandLn(arg.a));
+    return N.ln(arg);
+  }
+
+    // Схлопывание произведения степеней/корней от x и ax (при a > 0) в C * x^(p/q) до дифференцирования
+  function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+
+  function parseXPower(node) {
+    if (node.t === 'x') return { c: null, p: 1, q: 1 };
+    if (node.t === 'root') {
+      if (node.a.t === 'x') return { c: null, p: 1, q: node.n };
+      if (node.a.t === 'mul' && node.a.a.t === 'num' && node.a.a.v > 0 && node.a.b.t === 'x') {
+        return { c: N.root(node.n, node.a.a), p: 1, q: node.n };
+      }
+    }
+    if (node.t === 'pow') {
+      let p = null, q = 1;
+      if (node.b.t === 'num') p = node.b.v;
+      else if (node.b.t === 'div' && node.b.a.t === 'num' && node.b.b.t === 'num') { p = node.b.a.v; q = node.b.b.v; }
+      if (p !== null) {
+        const expNode = (q === 1) ? N.num(p) : N.div(N.num(p), N.num(q));
+        if (node.a.t === 'x') return { c: null, p, q };
+        if (node.a.t === 'mul' && node.a.a.t === 'num' && node.a.a.v > 0 && node.a.b.t === 'x') {
+          return { c: N.pow(node.a.a, expNode), p, q };
+        }
+      }
+    }
+    return null;
+  }
+
+  function collapsePowerMul(a, b) {
+    const pa = parseXPower(a), pb = parseXPower(b);
+    if (!pa || !pb) return null;
+    let num = pa.p * pb.q + pb.p * pa.q;
+    let den = pa.q * pb.q;
+    const g = gcd(Math.abs(num), den);
+    num /= g; den /= g;
+    const xPart = (num === 0) ? N.num(1) : (den === 1 ? N.pow(N.x(), N.num(num)) : N.pow(N.x(), N.div(N.num(num), N.num(den))));
+    let coeff = null;
+    if (pa.c && pb.c) coeff = N.mul(pa.c, pb.c);
+    else coeff = pa.c || pb.c;
+    return coeff ? N.mul(coeff, xPart) : xPart;
+  }
+
+
+    function diffAST(u) {
+    if (u.t === 'num') return N.num(0);
+    if (u.t === 'x') return N.num(1);
+    if (u.t === 'add') return simpAdd(diffAST(u.a), diffAST(u.b));
+    if (u.t === 'sub') return simpSub(diffAST(u.a), diffAST(u.b));
+    if (u.t === 'mul') {
+      if (u.a.t === 'exp' && u.b.t === 'exp') return diffAST(N.exp(simpAdd(u.a.a, u.b.a)));
+      if (u.a.t === 'pow' && u.b.t === 'pow' && u.a.a.t === 'num' && u.b.a.t === 'num' && u.a.a.v === u.b.a.v) return diffAST(N.pow(u.a.a, simpAdd(u.a.b, u.b.b)));
+      const collapsed = collapsePowerMul(u.a, u.b);
+      if (collapsed) return diffAST(collapsed);
+      const getBasePow = (n) => (n.t === 'pow' && n.b.t === 'num') ? { base: n.a, exp: n.b.v } : { base: n, exp: 1 };
+      const bpA = getBasePow(u.a), bpB = getBasePow(u.b);
+      if (astToJS(bpA.base) === astToJS(bpB.base)) {
+        const sumExp = bpA.exp + bpB.exp;
+        return diffAST(sumExp === 1 ? bpA.base : N.pow(bpA.base, N.num(sumExp)));
+      }
+      if (u.a.t === 'num') return simpMul(u.a, diffAST(u.b));
+      if (u.b.t === 'num') return simpMul(u.b, diffAST(u.a));
+      return simpAdd(simpMul(diffAST(u.a), u.b), simpMul(u.a, diffAST(u.b)));
+    }
+    if (u.t === 'div') {
+      if (u.a.t === 'num' && u.b.t === 'num') return N.num(0);
+      const stripX = (n) => (n.t === 'x') ? N.num(1) : (n.t === 'mul' && n.b.t === 'x' ? n.a : null);
+      const axNum = stripX(u.a), axDen = stripX(u.b);
+      if (axNum && axDen) return diffAST(N.div(axNum, axDen));
+      if (u.b.t === 'exp') return diffAST(simpMul(u.a, N.exp(simpMul(N.num(-1), u.b.a))));
+      if (u.b.t === 'pow') return diffAST(simpMul(u.a, N.pow(u.b.a, simpMul(N.num(-1), u.b.b))));
+      if (u.b.t === 'root') return diffAST(simpMul(u.a, N.pow(u.b.a, N.div(N.num(-1), N.num(u.b.n)))));
+      const makeDiv = (num, den) => (num.t === 'div') ? N.div(num.a, simpMul(num.b, den)) : N.div(num, den);
+      if (u.a.t === 'num') return makeDiv(simpMul(N.num(-u.a.v), diffAST(u.b)), N.pow(u.b, N.num(2)));
+      return makeDiv(simpSub(simpMul(diffAST(u.a), u.b), simpMul(u.a, diffAST(u.b))), N.pow(u.b, N.num(2)));
+    }
+    if (u.t === 'pow') {
+      if (u.b.t === 'num') {
+        const n = u.b.v;
+        const pPart = (n === 2) ? u.a : N.pow(u.a, N.num(n - 1));
+        return simpMul(simpMul(N.num(n), pPart), diffAST(u.a));
+      }
+      if (u.b.t === 'div' && u.b.a.t === 'num' && u.b.b.t === 'num') {
+        const p = u.b.a.v, q = u.b.b.v;
+        const newExp = N.div(N.num(p - q), N.num(q));
+        return simpMul(simpMul(N.div(N.num(p), N.num(q)), N.pow(u.a, newExp)), diffAST(u.a));
+      }
+      if (u.a.t === 'num') return simpMul(simpMul(u, N.ln(u.a)), diffAST(u.b));
+      return simpMul(u, diffAST(simpMul(u.b, expandLn(u.a))));
+    }
+    if (u.t === 'root') {
+      if (u.n === 2) return simpMul(N.div(N.num(1), simpMul(N.num(2), u)), diffAST(u.a));
+      return diffAST(N.pow(u.a, N.div(N.num(1), N.num(u.n))));
+    }
+    if (u.t === 'exp') return simpMul(u, diffAST(u.a));
+    if (u.t === 'ln') {
+      const expanded = expandLn(u.a);
+      if (expanded.t !== 'ln') return diffAST(expanded);
+      return simpMul(N.div(N.num(1), u.a), diffAST(u.a));
+    }
+    if (u.t === 'log') {
+      if (u.base.t === 'num') return diffAST(N.div(expandLn(u.a), N.ln(u.base)));
+      return diffAST(N.div(expandLn(u.a), expandLn(u.base)));
+    }
+    if (u.t === 'fn') {
+      const a = u.a, da = diffAST(a);
+      let outer = N.num(1);
+      if (u.name === 'sin') outer = N.fn('cos', a);
+      else if (u.name === 'cos') outer = N.mul(N.num(-1), N.fn('sin', a));
+      else if (u.name === 'tg') outer = N.div(N.num(1), N.pow(N.fn('cos', a), N.num(2)));
+      else if (u.name === 'ctg') outer = N.div(N.num(-1), N.pow(N.fn('sin', a), N.num(2)));
+      else if (u.name === 'sh') outer = N.fn('ch', a);
+      else if (u.name === 'ch') outer = N.fn('sh', a);
+      else if (u.name === 'arcsin') outer = N.div(N.num(1), N.root(2, N.sub(N.num(1), N.pow(a, N.num(2)))));
+      else if (u.name === 'arccos') outer = N.div(N.num(-1), N.root(2, N.sub(N.num(1), N.pow(a, N.num(2)))));
+      else if (u.name === 'arctg') outer = N.div(N.num(1), N.add(N.num(1), N.pow(a, N.num(2))));
+      else if (u.name === 'arcctg') outer = N.div(N.num(-1), N.add(N.num(1), N.pow(a, N.num(2))));
+      return simpMul(outer, da);
+    }
+    return N.num(0);
+  }
+
+
+
+  // === ШАГ 5: Лаконичный генератор Уровня 2 (без повторов функций и громоздких сдвигов) ===
+  function pickUniqueElem(arg, usedTypes, allowLogSqrt = false) {
+    const base = rnd([2, 3]);
+    const p = rnd([2, 3]);
+    const list = [
+      ['sin', () => N.fn('sin', arg), 10],
+      ['cos', () => N.fn('cos', arg), 10],
+      ['exp', () => N.exp(arg), 10],
+      ['basePow', () => N.pow(N.num(base), arg), 7],
+      ['pow', () => N.pow(arg, N.num(p)), 8],
+      ['arctg', () => N.fn('arctg', arg), 8],
+      ['ch', () => N.fn('ch', arg), 1]
+    ];
+    if (allowLogSqrt) {
+      // Для ln и √ берём заведомо положительный аргумент без громоздких квадратов
+      list.push(['ln', () => N.ln(N.add(arg, N.num(2))), 7]);
+      list.push(['sqrt', () => N.root(2, N.add(arg, N.num(2))), 7]);
+    }
+    const avail = list.filter(([t]) => !usedTypes.has(t));
+    const chosen = rndWeighted(avail.map(([t, fn, w]) => [() => t, w]));
+    usedTypes.add(chosen);
+    return avail.find(([t]) => t === chosen)[1]();
+  }
+
+  function generateLevel2() {
+    const mode = rnd(['mat3', 'compProd', 'divMat']);
+    const firstHasA = Math.random() < 0.5;
+    const used = new Set();
+
+    if (mode === 'mat3') {
+      const f1 = pickUniqueElem(makeAx(), used, false);
+      const f2 = pickUniqueElem(f1, used, false);
+      return pickUniqueElem(f2, used, true);
+    } else if (mode === 'compProd') {
+      const u = pickUniqueElem(firstHasA ? makeAx() : N.x(), used, false);
+      const v = pickUniqueElem(firstHasA ? N.x() : makeAx(), used, false);
+      return pickUniqueElem(N.mul(u, v), used, true);
+    } else {
+      const inner = pickUniqueElem(firstHasA ? makeAx() : N.x(), used, false);
+      const top = pickUniqueElem(inner, used, true);
+      const denArg = firstHasA ? N.x() : makeAx();
+      const den = rnd([() => denArg, () => N.exp(denArg), () => N.pow(N.num(2), denArg)])();
+      return N.div(top, den);
+    }
+  }
+
+ 
+  // === ШАГ 6А: Лаконичный генератор Уровня 3 (f^g, f^(1/g), log_g(f) без повторов) ===
+    function pickPosPart(arg, usedTypes, allowMono = true) {
+    const base = rnd([2, 3]);
+    const list = [
+      ['exp', () => N.exp(arg), 10],
+      ['basePow', () => N.pow(N.num(base), arg), 7],
+      ['sin', () => N.add(N.fn('sin', arg), N.num(2)), 9],
+      ['cos', () => N.add(N.fn('cos', arg), N.num(2)), 9],
+      ['arctg', () => N.fn('arctg', arg), 8],
+      ['sqrt', () => N.root(2, arg), 7] // квадратный корень (строго > 0 при x > 0)
+    ];
+
+    if (allowMono) {
+      list.push(['mono', () => arg, 12]); // просто x или ax (при a > 0)
+    }
+    const avail = list.filter(([t]) => !usedTypes.has(t));
+    const chosen = rndWeighted(avail.map(([t, fn, w]) => [() => t, w]));
+    usedTypes.add(chosen);
+    return avail.find(([t]) => t === chosen)[1]();
+  }
+
+  function generateLevel3() {
+    const mode = rnd(['pow', 'invPow', 'log']);
+    const a = rnd([2, 3, 4, 5]); // положительное a, чтобы при x > 0 выражение ax было > 0
+    const ax = N.mul(N.num(a), N.x());
+    const firstHasA = Math.random() < 0.5;
+    const used = new Set();
+
+    const arg1 = firstHasA ? ax : N.x();
+    const arg2 = firstHasA ? N.x() : ax;
+
+    const f = pickPosPart(arg1, used, true);
+    if (mode === 'pow') {
+      const g = pickUniqueElem(arg2, used, false);
+      return N.pow(f, g);
+    }
+    const gPos = pickPosPart(arg2, used, !used.has('mono'));
+    /*
+    if (mode === 'invPow') {
+      return N.pow(f, N.div(N.num(1), gPos));
+    }
+      */
+    return N.log(gPos, f);
+  }
+
+
+  // === ШАГ 6Б: Генератор Уровня 4 (корень с f^g и маленькой матрёшкой для логарифмического дифференцирования) ===
+  function generateLevel4() {
+    if (Math.random() < 0.5) {
+      // Режим 1: компактная степенная башня A^(B^C) без коэффициента a
+      const simpleSlot = rnd([1, 2, 3]);
+      const usedTypes = new Set();
+
+      function pickFloor(idx, allowTrig) {
+        const arg = N.x();
+        if (idx + 1 === simpleSlot) {
+          usedTypes.add('mono');
+          return arg;
+        }
+        const base = rnd([2, 3]);
+        const candidates = [
+          ['exp', () => N.exp(arg), 10],
+          ['basePow', () => N.pow(N.num(base), arg), 7],
+          ['arctg', () => N.fn('arctg', arg), 6],
+          ['ch', () => N.fn('ch', arg), 1]
+        ];
+        if (allowTrig) candidates.push(['trig', () => N.fn(rnd(['sin', 'cos']), arg), 10]);
+
+        const available = candidates.filter(([type]) => !usedTypes.has(type));
+        const chosenType = rndWeighted(available.map(([type, fn, w]) => [() => type, w]));
+        usedTypes.add(chosenType);
+        return available.find(([type]) => type === chosenType)[1]();
+      }
+
+      const A = pickFloor(0, false);
+      const B = pickFloor(1, false);
+      const C = pickFloor(2, true);
+      return N.pow(A, N.pow(B, C));
+    } else {
+      // Режим 2: компактный корень n-й степени из дроби A / B (без коэффициента a)
+      const deg = rnd([2, 3, 4]);
+      const usedTypes = new Set();
+
+      function pickPart() {
+        const arg = N.x();
+        const base = rnd([2, 3]);
+        const candidates = [
+          ['mono', () => arg, 10],
+          ['exp', () => N.exp(arg), 10],
+          ['basePow', () => N.pow(N.num(base), arg), 7],
+          ['sin', () => N.add(N.fn('sin', arg), N.num(2)), 9],
+          ['cos', () => N.add(N.fn('cos', arg), N.num(2)), 9],
+          ['arctg', () => N.fn('arctg', arg), 8],
+          ['quad', () => N.add(N.pow(arg, N.num(2)), N.num(1)), 8]
+        ];
+
+        const available = candidates.filter(([type]) => !usedTypes.has(type));
+        const chosenType = rndWeighted(available.map(([type, fn, w]) => [() => type, w]));
+        usedTypes.add(chosenType);
+        return available.find(([type]) => type === chosenType)[1]();
+      }
+
+      const A = pickPart();
+      const B = pickPart();
+      return N.root(deg, N.div(A, B));
+    }
+  }
+
+
+ /*
+  // === ШАГ 6Б: Генератор Уровня 4 (компактная башня A^(B^C) без повторов функций) ===
+  function generateLevel4() {
+    const a = rnd([2, 3, 4, 5]);
+    const ax = N.mul(N.num(a), N.x());
+    const slotWithA = rnd([1, 2, 3]);     // коэффициент a только на одном этаже
+    const simpleSlot = rnd([1, 2, 3]);    // один из этажей — просто x или ax
+
+    const args = [
+      slotWithA === 1 ? ax : N.x(),
+      slotWithA === 2 ? ax : N.x(),
+      slotWithA === 3 ? ax : N.x()
+    ];
+
+    const usedTypes = new Set();
+
+    function pickFloor(idx, allowTrig) {
+      const arg = args[idx];
+      if (idx + 1 === simpleSlot) {
+        usedTypes.add('mono');
+        return arg;
+      }
+
+      const base = rnd([2, 3]);
+      const candidates = [
+        ['exp', () => N.exp(arg), 10],
+        ['basePow', () => N.pow(N.num(base), arg), 7],
+        ['arctg', () => N.fn('arctg', arg), 6],
+        ['sqrt', () => N.root(2, arg), 7], // квадратный корень
+        ['ch', () => N.fn('ch', arg), 1]
+      ];
+      if (allowTrig) {
+        candidates.push(['trig', () => N.fn(rnd(['sin', 'cos']), arg), 10]);
+      }
+
+      // Оставляем только те типы функций, которых ещё не было на других этажах
+      const available = candidates.filter(([type]) => !usedTypes.has(type));
+      const chosenType = rndWeighted(available.map(([type, fn, w]) => [() => type, w]));
+      usedTypes.add(chosenType);
+
+      const builder = available.find(([type]) => type === chosenType)[1];
+      return builder();
+    }
+
+    const A = pickFloor(0, false); // в основании степени только строго положительные при x > 0
+    const B = pickFloor(1, false); // в среднем этаже тоже положительные
+    const C = pickFloor(2, true);  // на самом верху можно sin или cos
+
+    return N.pow(A, N.pow(B, C));
+  }
+*/
+ 
+
+   function hasValidDomain(ast) {
+    const fn = new Function('x', `return (${astToJS(ast)});`);
+    const pts = [-1.6, -1.15, -0.65, -0.25, 0.25, 0.65, 1.15, 1.6];
+    return pts.filter(x => Number.isFinite(fn(x))).length >= 2;
+  }
+
+  function newTask() {
+    currentSolved = false;
+    document.getElementById('resultBox').style.display = 'none';
+    display.value = '';
+    updateHighlight();
+
+    // Плашка-подсказка только для 4-го уровня
+    let hintBox = document.getElementById('level4-hint');
+    if (!hintBox) {
+      hintBox = document.createElement('div');
+      hintBox.id = 'level4-hint';
+      hintBox.innerHTML = '💡 <b>Совет:</b> для таких конструкций удобнее всего сначала прологарифмировать обе части (использовать логарифмическое дифференцирование).';
+      const taskCard = document.querySelector('.task');
+      if (taskCard) taskCard.insertAdjacentElement('afterend', hintBox);
+    }
+    hintBox.style.cssText = 'margin: -8px 0 14px; padding: 8px 12px; background: #dcfce7; border-left: 4px solid #22c55e; border-radius: 6px; font-size: 0.9em; color: #14532d; text-align: left;';
+    hintBox.style.display = (Number(currentLevel) === 4) ? 'block' : 'none';
+
+
+    let tries = 0;
+    do {
+      if (currentLevel === 1) currentTaskAST = generateLevel1();
+      else if (currentLevel === 2) currentTaskAST = generateLevel2();
+      else if (currentLevel === 3) currentTaskAST = generateLevel3();
+      else currentTaskAST = generateLevel4();
+
+      currentDerivAST = diffAST(currentTaskAST);
+      tries++;
+    } while (!hasValidDomain(currentTaskAST) && tries < 30);
+
+    document.getElementById('taskFormula').innerHTML = 'f(x) = ' + astToHTML(currentTaskAST);
+  }
+
+
+  
+
+
+  function toggleSysKb() {
+    const isNone = display.getAttribute('inputmode') === 'none';
+    display.setAttribute('inputmode', isNone ? 'text' : 'none');
+    display.focus();
+  }
+
+  function updateHighlight() {
+    const text = display.value;
+    let html = '';
+    let depth = 0;
+    let hasError = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === '(') {
+        html += '<span class="b-' + (depth % 4) + '">(</span>';
+        depth++;
+      } else if (ch === ')') {
+        depth--;
+        if (depth < 0) {
+          hasError = true;
+          html += '<span class="b-err">)</span>';
+          depth = 0;
+        } else {
+          html += '<span class="b-' + (depth % 4) + '">)</span>';
+        }
+      } else if (ch === '&') html += '&amp;';
+      else if (ch === '<') html += '&lt;';
+      else if (ch === '>') html += '&gt;';
+      else html += ch;
+    }
+
+    display.style.height = 'auto';
+    const newHeight = Math.max(54, display.scrollHeight);
+    display.style.height = newHeight + 'px';
+    highlightLayer.style.minHeight = newHeight + 'px';
+    highlightLayer.innerHTML = html + (text.endsWith('\n') ? ' ' : '');
+
+    if (hasError) {
+      editorStatus.style.color = '#1dad5e';
+      editorStatus.innerText = '⚠️ Лишняя закрывающая скобка )';
+    } else if (depth > 0) {
+      editorStatus.style.color = '#d97706';
+      editorStatus.innerText = '⚠️ Не закрыто скобок: ' + depth;
+    } else {
+      editorStatus.style.color = '#059669';
+      editorStatus.innerText = text ? '✅ Цветовая дифференциация скобок: Все скобки закрыты' : 'Цветовая дифференциация скобок: Скобки сбалансированы';
+    }
+  }
+
+
+    // Вставка обычного символа (заменяет выделенный текст, если он есть)
+  function addToken(str) {
+    const start = display.selectionStart;
+    const end = display.selectionEnd;
+    display.value = display.value.slice(0, start) + str + display.value.slice(end);
+    display.focus();
+    display.selectionStart = display.selectionEnd = start + str.length;
+    updateHighlight();
+  }
+
+  // Вставка функции или скобок с оборачиванием выделенного куска: sin(выделенное) или (выделенное)
+  function addWrap(prefix) {
+    const start = display.selectionStart;
+    const end = display.selectionEnd;
+    const selected = display.value.slice(start, end);
+    const inserted = prefix + '(' + selected + ')';
+    display.value = display.value.slice(0, start) + inserted + display.value.slice(end);
+    display.focus();
+
+    if (selected.length > 0) {
+      // Если текст был выделен — ставим курсор сразу после закрывающей скобки
+      display.selectionStart = display.selectionEnd = start + inserted.length;
+    } else {
+      // Если ничего не выделено — ставим курсор внутрь скобок
+      display.selectionStart = display.selectionEnd = start + prefix.length + 1;
+    }
+    updateHighlight();
+  }
+
+  function addLogA() {
+    const start = display.selectionStart;
+    const end = display.selectionEnd;
+    const selected = display.value.slice(start, end);
+    const inserted = 'log_(' + selected + ')';
+    display.value = display.value.slice(0, start) + inserted + display.value.slice(end);
+    display.focus();
+    display.selectionStart = display.selectionEnd = start + 4; // курсор на место основания
+    updateHighlight();
+  }
+
+  function moveCursor(delta) {
+    const pos = Math.max(0, Math.min(display.value.length, display.selectionStart + delta));
+    display.focus();
+    display.selectionStart = display.selectionEnd = pos;
+  }
+
+  function backspace() {
+    const start = display.selectionStart;
+    const end = display.selectionEnd;
+    if (start !== end) {
+      display.value = display.value.slice(0, start) + display.value.slice(end);
+      display.selectionStart = display.selectionEnd = start;
+    } else if (start > 0) {
+      display.value = display.value.slice(0, start - 1) + display.value.slice(start);
+      display.selectionStart = display.selectionEnd = start - 1;
+    }
+    display.focus();
+    updateHighlight();
+  }
+
+    // === ШАГ 3: Конструктор выражений и Генератор Уровня 1 ===
+  let currentTaskAST = null;
+
+  // Кирпичики для сборки математического дерева формулы
+  const N = {
+    num: (v) => ({ t: 'num', v }),
+    x: () => ({ t: 'x' }),
+    add: (a, b) => ({ t: 'add', a, b }),
+    sub: (a, b) => ({ t: 'sub', a, b }),
+    mul: (a, b) => ({ t: 'mul', a, b }),
+    div: (a, b) => ({ t: 'div', a, b }),
+    pow: (a, b) => ({ t: 'pow', a, b }),
+    exp: (a) => ({ t: 'exp', a }),
+    ln: (a) => ({ t: 'ln', a }),
+    log: (base, a) => ({ t: 'log', base, a }),
+    root: (n, a) => ({ t: 'root', n, a }),
+    fn: (name, a) => ({ t: 'fn', name, a })
+  };
+
+  // Перевод дерева формулы в красивый HTML (без лишних скобок у -2x)
+  function astToHTML(node, wrap = false) {
+    if (!node) return '';
+    let res = '';
+    const needMulParens = (n) => n.t === 'add' || n.t === 'sub';
+    const needPowParens = (n) => !(n.t === 'x' || (n.t === 'num' && n.v >= 0));
+
+    if (node.t === 'num') {
+      res = node.v < 0 ? `−${Math.abs(node.v)}` : String(node.v);
+    } else if (node.t === 'x') {
+      res = 'x';
+    } else if (node.t === 'add') {
+      if (node.b.t === 'num' && node.b.v < 0) res = `${astToHTML(node.a)} − ${Math.abs(node.b.v)}`;
+      else res = `${astToHTML(node.a)} + ${astToHTML(node.b)}`;
+    } else if (node.t === 'sub') {
+      res = `${astToHTML(node.a)} − ${astToHTML(node.b, needMulParens(node.b) || (node.b.t === 'num' && node.b.v < 0))}`;
+    } else if (node.t === 'mul') {
+      if (node.a.t === 'num' && node.a.v === -1) {
+        res = `−${astToHTML(node.b, needMulParens(node.b))}`;
+      } else {
+        const left = astToHTML(node.a, needMulParens(node.a));
+        const rightNeedsParens = needMulParens(node.b) || (node.b.t === 'num' && node.b.v < 0) || (node.b.t === 'mul' && node.b.a.t === 'num' && node.b.a.v < 0);
+        const right = astToHTML(node.b, rightNeedsParens);
+        const noDot = node.a.t === 'num' && node.b.t === 'x';
+        res = `${left}${noDot ? '' : ' · '}${right}`;
+      }
+    } else if (node.t === 'div') {
+      res = `<span class="m-frac"><span class="m-frac-num">${astToHTML(node.a)}</span><span class="m-frac-den">${astToHTML(node.b)}</span></span>`;
+    } else if (node.t === 'pow') {
+      const expHTML = (node.b.t === 'div' && node.b.a.t === 'num' && node.b.b.t === 'num')
+        ? `${node.b.a.v}/${node.b.b.v}`
+        : astToHTML(node.b);
+      res = `<span class="m-pow"><span>${astToHTML(node.a, needPowParens(node.a))}</span><span class="m-pow-exp">${expHTML}</span></span>`;
+    } else if (node.t === 'root') {
+      const idx = node.n === 2 ? '' : `<span class="m-root-deg">${node.n}</span>`;
+      const svg = `<svg class="m-root-svg" viewBox="0 0 14 24" preserveAspectRatio="none"><path d="M 0 13 L 3 11 L 7 23.5 L 14 0" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+      res = `<span class="m-root">${idx}${svg}<span class="m-root-body">${astToHTML(node.a)}</span></span>`;
+
+    } else if (node.t === 'exp') {
+      res = `<span class="m-pow"><span>e</span><span class="m-pow-exp">${astToHTML(node.a)}</span></span>`;
+    } else if (node.t === 'ln') {
+      res = `ln(${astToHTML(node.a)})`;
+    } else if (node.t === 'log') {
+      res = `<span class="m-log"><span>log</span><span class="m-log-base">${astToHTML(node.base)}</span><span>(${astToHTML(node.a)})</span></span>`;
+    } else if (node.t === 'fn') {
+      res = `${node.name}(${astToHTML(node.a)})`;
+    }
+    return wrap ? `(${res})` : res;
+  }
+
+  // Случайный выбор из списка и выбор с весами (чтобы sh и ch выпадали редко)
+  const rnd = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  function rndWeighted(pairs) {
+    const total = pairs.reduce((s, p) => s + p[1], 0);
+    let r = Math.random() * total;
+    for (const [fn, weight] of pairs) {
+      if (r < weight) return fn();
+      r -= weight;
+    }
+    return pairs[0][0]();
+  }
+
+  function makeAx() {
+    return N.mul(N.num(rnd([2, 3, 4, 5, -2, -3])), N.x());
+  }
+
+   function makeElementary(arg) {
+    const base = rnd([2, 3, 5]);
+    const p = rnd([2, 3, 4]);
+    const r = rnd([2, 3, 4]);
+    const frac = rnd([[1, 3], [2, 3], [3, 4], [1, 5]]);
+    return rndWeighted([
+      [() => N.fn('sin', arg), 10],
+      [() => N.fn('cos', arg), 10],
+      [() => N.fn('tg', arg), 8],
+      [() => N.fn('ctg', arg), 8],
+      [() => N.exp(arg), 10],
+      [() => N.pow(N.num(base), arg), 8],
+      [() => N.pow(arg, N.num(p)), 9],
+      [() => N.root(r, arg), 9],                                     // корень 2, 3, 4 степени
+      [() => N.pow(arg, N.div(N.num(frac[0]), N.num(frac[1]))), 9],  // дробная степень 1/3, 2/3...
+      [() => N.ln(arg), 8],
+      [() => N.log(N.num(base), arg), 7],
+      [() => N.fn('arctg', arg), 8],
+      [() => N.fn('arcctg', arg), 8],
+      [() => N.fn('sh', arg), 1],
+      [() => N.fn('ch', arg), 1]
+    ]);
+  }
+
+
+  // Генератор Уровня 1: комбинация, произведение или частное табличных (a только в одной!)
+  function generateLevel1() {
+    /*const mode = rnd(['combo', 'mul', 'div']);
+    */
+    const mode = rnd(['mul', 'div']);
+    const firstHasA = Math.random() < 0.5;
+    const t1 = makeElementary(firstHasA ? makeAx() : N.x());
+    const t2 = makeElementary(firstHasA ? N.x() : makeAx());
+
+    if (mode === 'mul') return N.mul(t1, t2);
+        if (mode === 'div') return N.div(N.num(1), t1);
+/*
+    const c1 = rnd([2, 3, 4, -2, -3]);
+    const c2 = rnd([2, 3, 4, 5]);
+    let expr = rnd([N.add, N.sub])(N.mul(N.num(c1), t1), N.mul(N.num(c2), t2));
+    if (Math.random() < 0.4) {
+      expr = N.add(expr, makeElementary(N.x()));
+    }
+    return expr;
+    */
+  }
+
+    // === ШАГ 4Б: Проверка ответа студента и показ решения ===
+  function astToJS(node) {
+    if (node.t === 'num') return `(${node.v})`;
+    if (node.t === 'x') return `(x)`;
+    if (node.t === 'add') return `(${astToJS(node.a)}+${astToJS(node.b)})`;
+    if (node.t === 'sub') return `(${astToJS(node.a)}-${astToJS(node.b)})`;
+    if (node.t === 'mul') return `(${astToJS(node.a)}*${astToJS(node.b)})`;
+    if (node.t === 'div') return `(${astToJS(node.a)}/${astToJS(node.b)})`;
+    if (node.t === 'pow') return `Math.pow(${astToJS(node.a)},${astToJS(node.b)})`;
+    if (node.t === 'root') return `Math.pow(${astToJS(node.a)},1/${node.n})`;
+    if (node.t === 'exp') return `Math.exp(${astToJS(node.a)})`;
+    if (node.t === 'ln') return `Math.log(${astToJS(node.a)})`;
+    if (node.t === 'log') return `(Math.log(${astToJS(node.a)})/Math.log(${astToJS(node.base)}))`;
+    if (node.t === 'fn') {
+      const map = {
+        sin: 'Math.sin', cos: 'Math.cos', tg: 'Math.tan', ctg: '(z=>1/Math.tan(z))',
+        sh: 'Math.sinh', ch: 'Math.cosh',
+        arcsin: 'Math.asin', arccos: 'Math.acos', arctg: 'Math.atan', arcctg: '(z=>Math.PI/2-Math.atan(z))'
+      };
+      return `${map[node.name]}(${astToJS(node.a)})`;
+    }
+    return 'NaN';
+  }
+
+  // Переводим sin^2(аргумент) в (sin(аргумент))^2 с учётом вложенных скобок
+  function fixFuncPowers(str) {
+    const re = /(arcsin|arccos|arctg|arcctg|sinh|cosh|sin|cos|tg|ctg|sh|ch|ln)\^(\d+|\([^()]+\))\(/;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      const start = m.index;
+      const fn = m[1], pow = m[2];
+      let i = start + m[0].length, depth = 1;
+      while (i < str.length && depth > 0) {
+        if (str[i] === '(') depth++;
+        else if (str[i] === ')') depth--;
+        i++;
+      }
+      const arg = str.slice(start + m[0].length, i - 1);
+      str = str.slice(0, start) + `(${fn}(${arg}))^${pow}` + str.slice(i);
+    }
+    return str;
+  }
+
+  function compileUserFormula(raw) {
+    let s = fixFuncPowers(raw.replace(/\s+/g, '').replace(/−/g, '-').replace(/·/g, '*'));
+    if (!s) return null;
+
+    // Поддержка логарифма с числовым основанием log_2(...) и функциональным log_(g(x))(...)
+    s = s.replace(/log_([0-9.]+)\(/g, '(1/Math.log($1))*ln(');
+    while (/log_\(/.test(s)) {
+      const idx = s.indexOf('log_(');
+      let i = idx + 5, depth = 1;
+      while (i < s.length && depth > 0) {
+        if (s[i] === '(') depth++;
+        else if (s[i] === ')') depth--;
+        i++;
+      }
+      const baseExpr = s.slice(idx + 5, i - 1);
+      s = s.slice(0, idx) + `(1/ln(${baseExpr}))*ln` + s.slice(i);
+    }
+
+
+    // Защищаем имена функций токенами перед вставкой неявного умножения
+    const funcs = ['arcsin', 'arccos', 'arctg', 'arcctg', 'sinh', 'cosh', 'sin', 'cos', 'tg', 'ctg', 'sh', 'ch', 'ln', '√'];
+    funcs.forEach((fn, idx) => { s = s.replace(new RegExp(fn.replace('√', '\\√'), 'g'), `@F${idx}@`); });
+
+    // Неявное умножение: 3x -> 3*x, 2sin(x) -> 2*sin(x), (x+1)(x-2) -> (x+1)*(x-2)
+    s = s.replace(/(\d)(x|e|@F|\()/g, '$1*$2');
+    s = s.replace(/(x|e|\))(\d|x|e|@F|\()/g, '$1*$2');
+
+    funcs.forEach((fn, idx) => { s = s.replace(new RegExp(`@F${idx}@`, 'g'), fn); });
+
+    s = s.replace(/\^/g, '**')
+         .replace(/\be\b/g, 'Math.E')
+         .replace(/arcsin/g, 'Math.asin')
+         .replace(/arccos/g, 'Math.acos')
+         .replace(/arctg/g, 'Math.atan')
+         .replace(/arcctg/g, '(z=>Math.PI/2-Math.atan(z))')
+         .replace(/sinh|sh/g, 'Math.sinh')
+         .replace(/cosh|ch/g, 'Math.cosh')
+         .replace(/sin/g, 'Math.sin')
+         .replace(/cos/g, 'Math.cos')
+         .replace(/ctg/g, '(z=>1/Math.tan(z))')
+         .replace(/tg/g, 'Math.tan')
+         .replace(/ln/g, 'Math.log')
+         .replace(/√/g, 'Math.sqrt');
+
+    return new Function('x', `return (${s});`);
+  }
+
+
+  function checkAnswer() {
+    const box = document.getElementById('resultBox');
+    const raw = display.value.trim();
+
+    if (!raw) {
+      box.className = 'result-box result-err';
+      box.style.display = 'block';
+      box.innerHTML = '⚠️ Сначала введите формулу производной.';
+      return;
+    }
+
+    let userFn, rightFn;
+    try {
+      userFn = compileUserFormula(raw);
+      rightFn = new Function('x', `return (${astToJS(currentDerivAST)});`);
+    } catch (e) {
+      box.className = 'result-box result-err';
+      box.style.display = 'block';
+      box.innerHTML = '❌ Синтаксическая ошибка в формуле. Проверьте скобки и знаки.';
+      return;
+    }
+
+    // Проверяем в контрольных точках (и положительных, и отрицательных для корней/логарифмов от -2x)
+    const pts = [-1.6, -1.15, -0.65, -0.25, 0.25, 0.65, 1.15, 1.6];
+    let checked = 0;
+    let ok = true;
+
+    for (const x of pts) {
+      let yRight, yUser;
+      try {
+        yRight = rightFn(x);
+        yUser = userFn(x);
+      } catch (e) {
+        ok = false;
+        break;
+      }
+      if (!Number.isFinite(yRight)) continue;
+      checked++;
+      if (!Number.isFinite(yUser) || Math.abs(yRight - yUser) / Math.max(1, Math.abs(yRight)) > 1e-4) {
+        ok = false;
+        break;
+      }
+    }
+
+    box.style.display = 'block';
+    if (checked > 0 && ok) {
+      if (!currentSolved) {                                                      // 
+        currentSolved = true;                                                    // 
+        solvedCounts[currentLevel] = (solvedCounts[currentLevel] || 0) + 1;      // 
+        localStorage.setItem('deriv_solved', JSON.stringify(solvedCounts));      // 
+        updateScoreUI();                                                         // 
+      }                                                                          // 
+      box.className = 'result-box result-ok';
+      box.innerHTML = `
+        <b>✅ Верно! Отличная работа.</b><br>
+        <button type="button" class="btn-ans" onclick="toggleSolution()">Показать вариант ответа</button>
+        <div id="ansView" class="ans-view">f&prime;(x) = ${astToHTML(currentDerivAST)}</div>
+      `;
+    } else {
+      box.className = 'result-box result-err';
+      box.innerHTML = `
+        <b>❌ Есть ошибка.</b> Проверьте коэффициенты, знаки и скобки.<br>
+        <button type="button" class="btn-ans" onclick="toggleSolution()">💡 Я сейчас вам всем покажу, как надо дифференцировать!</button>
+        <div id="ansView" class="ans-view">f&prime;(x) = ${astToHTML(currentDerivAST)}</div>
+      `;
+    }
+  }
+
+  function toggleSolution() {
+    const v = document.getElementById('ansView');
+    v.style.display = (v.style.display === 'block') ? 'none' : 'block';
+  }
+
+  function clearInput() {
+    document.getElementById('resultBox').style.display = 'none';
+    display.value = '';
+    updateHighlight();
+    display.focus();
+  }
+
+
+   // Умное копирование из условия задачи (превращает 2D-дроби и степени в чистую строку)
+  function domToMathText(node) {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+
+    if (node.tagName === 'SUP') {
+      return `^ROOT_${node.textContent}_`;
+    }
+
+
+    if (node.classList.contains('m-pow')) {
+      if (node.children.length === 2) {
+        const base = domToMathText(node.children[0]);
+        const exp = Array.from(node.children[1].childNodes).map(domToMathText).join('');
+        return `${base}^(${exp})`;
+      }
+    }
+    if (node.classList.contains('m-pow-exp')) {
+      return `^(${Array.from(node.childNodes).map(domToMathText).join('')})`;
+    }
+    if (node.classList.contains('m-frac')) {
+      return `${domToMathText(node.children[0])}${domToMathText(node.children[1])}`;
+    }
+
+    if (node.classList.contains('m-frac-num')) {
+      return `(${Array.from(node.childNodes).map(domToMathText).join('')})/`;
+    }
+    if (node.classList.contains('m-frac-den')) {
+      return `(${Array.from(node.childNodes).map(domToMathText).join('')})`;
+    }
+    if (node.classList.contains('m-log')) {
+      const base = Array.from(node.children[1].childNodes).map(domToMathText).join('');
+      const arg = domToMathText(node.children[2]);
+      const wrappedBase = /^[0-9.]+$/.test(base) ? base : `(${base})`;
+      return `log_${wrappedBase}${arg}`;
+    }
+    if (node.classList.contains('m-log-base')) {
+      const base = Array.from(node.childNodes).map(domToMathText).join('');
+      return /^[0-9.]+$/.test(base) ? `_${base}` : `_(${base})`;
+    }
+    // Подкоренное выражение с верхней чертой
+    if (node.tagName === 'SPAN' && node.style.borderTop) {
+      return `(${Array.from(node.childNodes).map(domToMathText).join('')})`;
+    }
+
+        if (node.classList.contains('m-root')) {
+      const degEl = node.querySelector('.m-root-deg');
+      const bodyEl = node.querySelector('.m-root-body');
+      const inner = Array.from(bodyEl.childNodes).map(domToMathText).join('');
+      return degEl ? `(${inner})^(1/${degEl.textContent})` : `√(${inner})`;
+    }
+
+
+    const raw = Array.from(node.childNodes).map(domToMathText).join('');
+    return raw.replace(/\^ROOT_(\d+)_√\(([^()]+)\)/g, '($2)^(1/$1)');
+  }
+
+  document.getElementById('taskFormula').addEventListener('copy', (e) => {
+
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    const fragment = sel.getRangeAt(0).cloneContents();
+    const cleanText = Array.from(fragment.childNodes)
+      .map(domToMathText)
+      .join('')
+      .replace(/\s*\n\s*/g, '')
+      .replace(/\^ROOT_(\d+)_√\(([^()]+)\)/g, '($2)^(1/$1)');
+
+    if (cleanText) {
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', cleanText);
+    }
+  });
+ 
+    function updateScoreUI() {
+    const v = [1, 2, 3, 4].map(lvl => solvedCounts[lvl] || 0);
+    document.getElementById('scoreBadge').innerText = `Вектор правильно найденных производных КУ: (${v.join(', ')})`;
+  }
+
+  updateScoreUI();
+
+newTask(); // генерируем первый пример сразу при запуске!
+</script>
+</body>
+</html>
